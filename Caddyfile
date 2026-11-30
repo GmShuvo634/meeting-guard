@@ -1,0 +1,5 @@
+{$DOMAIN} {
+	encode gzip
+	# Caddy sets X-Forwarded-For/Host for the app; the audit log's IP addresses come from it.
+	reverse_proxy app:3000
+}
