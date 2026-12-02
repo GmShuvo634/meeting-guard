@@ -3,6 +3,7 @@ import { z } from "zod";
 import { appendAudit, type AuditEventName } from "@/lib/audit/store";
 import { getDb, schema, type DbOrTx, type Tx } from "@/lib/db";
 import { getEnv } from "@/lib/env";
+import { isSafeJoinUrl } from "@/lib/join-url";
 import { logger } from "@/lib/logger";
 import { evaluatePolicy, publicBlockKind, type DenyReason, type PolicyInput, type PublicBlockKind, type Stage } from "@/lib/policy/evaluate";
 import { parseRules, type PolicyRules } from "@/lib/policy/schema";
@@ -289,7 +290,10 @@ export async function startOtp(token: string, traceId: string, ctx: RequestConte
   const { l, code, challengeId } = prepared;
   const mailer = deps.mailer ?? getMailer();
   try {
-    const msg = otpEmail({ to: l.invitee.email, code, meetingTitle: l.meeting.title, ttlMinutes: l.rules.otp.ttlMinutes });
+    const msg = {
+      ...otpEmail({ to: l.invitee.email, code, meetingTitle: l.meeting.title, ttlMinutes: l.rules.otp.ttlMinutes }),
+      customArgs: { template: "otp", meetingId: l.meeting.id, inviteeId: l.invitee.id },
+    };
     const sent = await mailer.send(msg);
     await db.transaction(async (tx) => {
       await tx.insert(schema.mailOutbox).values({ inviteeId: l.invitee.id, template: "otp", status: "sent", providerMessageId: sent.id });
@@ -408,6 +412,13 @@ export async function verifyOtp(token: string, traceId: string, code: string, ct
     const final = evaluatePolicy(l.rules, buildInput(l, ctx, "redirect", { verified: true, locked: false }, now));
     if (final.decision !== "allow") {
       const d = await recordDenial(tx, l, traceId, final.reasons.length ? final.reasons : ["link_revoked"], "redirect");
+      return { status: "blocked", kind: d.kind };
+    }
+
+    // The database is the source of truth for the URL, but never turn a compromised/tampered row into an open redirect.
+    if (!isSafeJoinUrl(l.meeting.joinUrl, getEnv().APP_URL)) {
+      logger.error({ meetingId: l.meeting.id }, "gateway.unsafe_join_url");
+      const d = await recordDenial(tx, l, traceId, ["invalid_join_url"], "redirect");
       return { status: "blocked", kind: d.kind };
     }
 

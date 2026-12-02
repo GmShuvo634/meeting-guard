@@ -1,8 +1,10 @@
 import { appRedirect, qs } from "@/lib/gateway/http";
 import { startOtp } from "@/lib/gateway/service";
+import { forbidden, isSameOriginRequest } from "@/lib/http/guard";
 import { getRequestContext } from "@/lib/request-context";
 
 export async function POST(request: Request, { params }: { params: Promise<{ token: string }> }) {
+  if (!isSameOriginRequest(request)) return forbidden();
   const { token } = await params;
   const form = await request.formData();
   const t = String(form.get("t") ?? "");

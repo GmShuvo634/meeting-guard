@@ -85,7 +85,7 @@ export default async function GatePage({ params, searchParams }: { params: Promi
               ? "Too many attempts. Wait a few minutes and try again."
               : undefined;
 
-  const codeStep = sp.step === "code" && !!sp.t;
+  const codeStep = result.otpRequired && sp.step === "code" && !!sp.t;
 
   return (
     <Shell>
@@ -101,12 +101,22 @@ export default async function GatePage({ params, searchParams }: { params: Promi
           {!codeStep ? (
             <>
               <p className="text-sm text-muted-foreground">
-                You were invited as <strong className="text-foreground">{result.maskedEmail}</strong>. We will email a 6-digit code to that address to confirm it is you.
+                You were invited as <strong className="text-foreground">{result.maskedEmail}</strong>.{" "}
+                {result.otpRequired
+                  ? "We will email a 6-digit code to that address to confirm it is you."
+                  : "This meeting does not require an email code. The access policy is checked when you continue."}
               </p>
-              <form method="post" action={`/api/j/${token}/start`}>
-                <input type="hidden" name="t" value={result.traceId} />
-                <Button type="submit" className="w-full"><Mail /> Email me a code</Button>
-              </form>
+              {result.otpRequired ? (
+                <form method="post" action={`/api/j/${token}/start`}>
+                  <input type="hidden" name="t" value={result.traceId} />
+                  <Button type="submit" className="w-full"><Mail /> Email me a code</Button>
+                </form>
+              ) : (
+                <form method="post" action={`/api/j/${token}/verify`}>
+                  <input type="hidden" name="t" value={result.traceId} />
+                  <Button type="submit" className="w-full"><ShieldCheck /> Continue to the meeting</Button>
+                </form>
+              )}
             </>
           ) : (
             <>

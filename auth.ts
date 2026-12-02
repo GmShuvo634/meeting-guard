@@ -16,6 +16,42 @@ declare module "next-auth/jwt" {
 
 const GRAPH_SCOPES = "openid profile email offline_access User.Read OnlineMeetings.ReadWrite";
 
+async function refreshMicrosoftToken(refreshToken: string): Promise<{
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+} | null> {
+  const env = getEnv();
+  if (!env.AUTH_MICROSOFT_ENTRA_ID_ISSUER) return null;
+  const issuerBase = env.AUTH_MICROSOFT_ENTRA_ID_ISSUER.replace(/\/+$/, "").replace(/\/v2\.0$/, "");
+  const res = await fetch(`${issuerBase}/oauth2/v2.0/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: env.AUTH_MICROSOFT_ENTRA_ID_ID ?? "",
+      client_secret: env.AUTH_MICROSOFT_ENTRA_ID_SECRET ?? "",
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+      scope: GRAPH_SCOPES,
+    }),
+  });
+  if (!res.ok) {
+    logger.warn({ status: res.status }, "auth.graph_refresh_failed");
+    return null;
+  }
+  const body = (await res.json()) as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+  };
+  if (!body.access_token) return null;
+  return {
+    accessToken: body.access_token,
+    refreshToken: body.refresh_token ?? refreshToken,
+    expiresAt: Math.floor(Date.now() / 1000) + (body.expires_in ?? 3600),
+  };
+}
+
 function buildConfig(): NextAuthConfig {
   const env = getEnv();
   // Behind Docker and a reverse proxy the server only sees its bind address; pin the public URL explicitly.
@@ -62,6 +98,15 @@ function buildConfig(): NextAuthConfig {
           token.accessToken = account.access_token;
           token.refreshToken = account.refresh_token;
           token.expiresAt = account.expires_at;
+          return token;
+        }
+        if (token.accessToken && token.expiresAt && token.expiresAt * 1000 <= Date.now() + 60_000 && token.refreshToken) {
+          const refreshed = await refreshMicrosoftToken(token.refreshToken);
+          if (refreshed) {
+            token.accessToken = refreshed.accessToken;
+            token.refreshToken = refreshed.refreshToken;
+            token.expiresAt = refreshed.expiresAt;
+          }
         }
         return token;
       },
@@ -84,23 +129,8 @@ export async function getGraphAccessToken(): Promise<string | undefined> {
   void cookies;
   if (!token?.accessToken) return undefined;
   if (token.expiresAt && token.expiresAt * 1000 > Date.now() + 60_000) return token.accessToken;
-  if (!token.refreshToken || !env.AUTH_MICROSOFT_ENTRA_ID_ISSUER) return undefined;
+  if (!token.refreshToken) return undefined;
 
-  const res = await fetch(`${env.AUTH_MICROSOFT_ENTRA_ID_ISSUER.replace(/\/v2\.0$/, "")}/oauth2/v2.0/token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: env.AUTH_MICROSOFT_ENTRA_ID_ID ?? "",
-      client_secret: env.AUTH_MICROSOFT_ENTRA_ID_SECRET ?? "",
-      grant_type: "refresh_token",
-      refresh_token: token.refreshToken,
-      scope: GRAPH_SCOPES,
-    }),
-  });
-  if (!res.ok) {
-    logger.warn({ status: res.status }, "auth.graph_refresh_failed");
-    return undefined;
-  }
-  const body = (await res.json()) as { access_token?: string };
-  return body.access_token;
+  const refreshed = await refreshMicrosoftToken(token.refreshToken);
+  return refreshed?.accessToken;
 }

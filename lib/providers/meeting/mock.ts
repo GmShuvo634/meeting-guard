@@ -9,5 +9,7 @@ export class MockMeetingProvider implements MeetingProvider {
     const id = randomUUID();
     return { providerMeetingId: `mock-${id}`, joinUrl: `${getEnv().APP_URL}/mock-teams/${id}` };
   }
+  /** The mock provider has no remote state to change. */
+  async updateMeeting(): Promise<void> {}
   async cancelMeeting(): Promise<void> {}
 }

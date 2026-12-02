@@ -1,9 +1,17 @@
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { loadChain, verifyMeetingChain } from "@/lib/audit/store";
 import { closeDb, getDb, schema } from "@/lib/db";
 import { openLink, startOtp, verifyOtp } from "@/lib/gateway/service";
-import { cancelMeeting, createProtectedMeeting, resendInvite, revokeInvitee } from "@/lib/host/service";
+import {
+  cancelMeeting,
+  createProtectedMeeting,
+  resendAllInvites,
+  resendInvite,
+  revokeInvitee,
+  updateMeetingSchedule,
+} from "@/lib/host/service";
+import { MockMeetingProvider } from "@/lib/providers/meeting/mock";
 import { ctxA, ctxB, CaptureMailer, makeHost, resetDb, soon } from "./helpers";
 
 const hasDb = !!process.env.DATABASE_URL;
@@ -188,5 +196,86 @@ describe.skipIf(!hasDb)("gateway against Postgres", () => {
       snapshotHash: "x",
     });
     expect(await openLink(token, ctxA, deps)).toMatchObject({ status: "blocked", kind: "denied" });
+  });
+
+  it("rescheduling moves the policy window and every active link's expiry", async () => {
+    const { host, meeting, token } = await setup("listed_guests", ana, soon(5, 60));
+    const newStart = new Date(Date.now() + 3 * 3600_000);
+    const newEnd = new Date(newStart.getTime() + 45 * 60_000);
+
+    const result = await updateMeetingSchedule(
+      host.id,
+      meeting.id,
+      { title: "Board call (moved)", startsAt: newStart, endsAt: newEnd },
+      undefined,
+      { provider: new MockMeetingProvider() },
+    );
+    expect(result?.changed).toBe(true);
+
+    // The old link is still valid, but the new window has not opened yet.
+    expect(await openLink(token, ctxA, deps)).toMatchObject({ status: "blocked", kind: "not_yet_open" });
+
+    const [inv] = await getDb().select().from(schema.invitees).where(eq(schema.invitees.meetingId, meeting.id));
+    const [link] = await getDb()
+      .select()
+      .from(schema.joinLinks)
+      .where(eq(schema.joinLinks.inviteeId, inv!.id))
+      .orderBy(desc(schema.joinLinks.createdAt))
+      .limit(1);
+    // listed_guests closes 15 minutes after the end.
+    expect(link!.expiresAt.getTime()).toBe(newEnd.getTime() + 15 * 60_000);
+    expect(await events(meeting.id)).toContain("meeting_updated");
+  });
+
+  it("a partial update keeps the fields that were not sent", async () => {
+    const { host, meeting } = await setup();
+    const newEnd = new Date(meeting.endsAt.getTime() + 30 * 60_000);
+    const result = await updateMeetingSchedule(host.id, meeting.id, { endsAt: newEnd }, undefined, {
+      provider: new MockMeetingProvider(),
+    });
+    expect(result?.meeting.startsAt.getTime()).toBe(meeting.startsAt.getTime());
+    expect(result?.meeting.endsAt.getTime()).toBe(newEnd.getTime());
+  });
+
+  it("bulk resend gives every non-blocked invitee a fresh personal link", async () => {
+    const host = await makeHost();
+    const created = await createProtectedMeeting(
+      host,
+      {
+        title: "Two invitees",
+        ...soon(),
+        emails: "ana@firm.example bob@firm.example",
+        preset: "listed_guests",
+      },
+      { mailer },
+    );
+    const oldAna = mailer.linkFor("ana@firm.example");
+    const oldBob = mailer.linkFor("bob@firm.example");
+    const [bob] = await getDb()
+      .select()
+      .from(schema.invitees)
+      .where(eq(schema.invitees.email, "bob@firm.example"));
+    await revokeInvitee(host.id, bob!.id);
+
+    const result = await resendAllInvites(host.id, created.meeting.id, { mailer });
+    expect(result).toEqual({ sent: 1, failed: 0, skipped: 1 });
+
+    const freshAna = mailer.linkFor("ana@firm.example");
+    expect(freshAna).not.toBe(oldAna);
+    expect((await openLink(oldAna, ctxA, deps)).status).toBe("blocked");
+    expect((await openLink(freshAna, ctxA, deps)).status).toBe("ready");
+    // The blocked invitee was skipped: their old link stays dead.
+    expect((await openLink(oldBob, ctxA, deps)).status).toBe("blocked");
+  });
+
+  it("a provider delete failure still cancels locally and revokes links", async () => {
+    const { host, meeting, token } = await setup();
+    const failing = new MockMeetingProvider();
+    failing.cancelMeeting = async () => {
+      throw new Error("graph down");
+    };
+    expect(await cancelMeeting(host.id, meeting.id, undefined, { provider: failing })).toBe(true);
+    expect((await openLink(token, ctxA, deps)).status).toBe("blocked");
+    expect(await events(meeting.id)).toContain("meeting_cancelled");
   });
 });

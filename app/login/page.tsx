@@ -10,7 +10,9 @@ import { getEnv } from "@/lib/env";
 export default async function LoginPage() {
   if ((await auth())?.user) redirect("/dashboard");
   const env = getEnv();
-  const hasEntra = !!env.AUTH_MICROSOFT_ENTRA_ID_ID;
+  const hasEntra = Boolean(
+    env.AUTH_MICROSOFT_ENTRA_ID_ID && env.AUTH_MICROSOFT_ENTRA_ID_SECRET && env.AUTH_MICROSOFT_ENTRA_ID_ISSUER,
+  );
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-4">

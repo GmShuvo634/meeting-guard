@@ -13,7 +13,8 @@ export type DenyReason =
   | "network_denied"
   | "country_denied"
   | "device_mismatch"
-  | "otp_locked";
+  | "otp_locked"
+  | "invalid_join_url";
 
 export type Stage = "open" | "otp" | "redirect";
 

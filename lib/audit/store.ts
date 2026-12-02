@@ -4,6 +4,7 @@ import { computeHash, GENESIS_HASH, verifyChain, type ChainVerification, type St
 
 export const auditEventNames = [
   "meeting_created",
+  "meeting_updated",
   "policy_saved",
   "invite_sent",
   "invite_failed",

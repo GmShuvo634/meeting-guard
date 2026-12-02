@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
-import { ExternalLink, FileText, RotateCcw, Ban } from "lucide-react";
+import { ExternalLink, FileText, RotateCcw, Ban, Send } from "lucide-react";
 import { z } from "zod";
-import { cancelMeetingAction, resendAction, revokeAction } from "@/app/(host)/actions";
+import { cancelMeetingAction, resendAction, resendAllAction, revokeAction } from "@/app/(host)/actions";
 import { ActivityFeed } from "@/components/activity-feed";
+import { EditMeetingForm } from "@/components/edit-meeting-form";
 import { LocalTime } from "@/components/local-time";
 import { StatusBadge } from "@/components/status-badge";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,8 +21,15 @@ import { requireHost } from "@/lib/host/session";
 import { deriveStatus } from "@/lib/host/status";
 import { parseRules } from "@/lib/policy/schema";
 
-export default async function MeetingPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function MeetingPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ updated?: string; sent?: string; failed?: string; skipped?: string; resent?: string; limited?: string }>;
+}) {
   const { id } = await params;
+  const sp = await searchParams;
   if (!z.string().uuid().safeParse(id).success) notFound();
   const host = await requireHost();
   const db = getDb();
@@ -69,6 +78,12 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
             <FileText /> Audit log
           </Link>
           {!cancelled && (
+            <form action={resendAllAction}>
+              <input type="hidden" name="meetingId" value={id} />
+              <Button type="submit" variant="outline"><Send /> Resend all links</Button>
+            </form>
+          )}
+          {!cancelled && (
             <form action={cancelMeetingAction}>
               <input type="hidden" name="meetingId" value={id} />
               <Button type="submit" variant="destructive">Cancel meeting</Button>
@@ -76,6 +91,26 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
           )}
         </div>
       </div>
+
+      {sp.limited === "1" && (
+        <Alert variant="warning">
+          Too many bulk invitations were sent recently. Wait a few minutes and try again. The meeting change (if any) was saved.
+        </Alert>
+      )}
+      {sp.updated && (
+        <Alert variant={Number(sp.failed ?? 0) > 0 ? "warning" : "success"}>
+          Meeting updated.
+          {Number(sp.sent ?? 0) > 0 ? ` Fresh single-use links were emailed to ${sp.sent} invitee(s).` : ""}
+          {Number(sp.failed ?? 0) > 0 ? ` ${sp.failed} email(s) failed; use Resend for those invitees.` : ""}
+        </Alert>
+      )}
+      {sp.resent !== undefined && (
+        <Alert variant={Number(sp.failed ?? 0) > 0 ? "warning" : "success"}>
+          Fresh links sent to {sp.resent} invitee(s).
+          {Number(sp.failed ?? 0) > 0 ? ` ${sp.failed} failed.` : ""}
+          {Number(sp.skipped ?? 0) > 0 ? ` ${sp.skipped} blocked invitee(s) were skipped.` : ""}
+        </Alert>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -125,6 +160,14 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
         </Card>
 
         <div className="flex flex-col gap-6">
+          {!cancelled && (
+            <EditMeetingForm
+              meetingId={id}
+              title={meeting.title}
+              startsAtIso={meeting.startsAt.toISOString()}
+              endsAtIso={meeting.endsAt.toISOString()}
+            />
+          )}
           <Card>
             <CardHeader>
               <CardTitle>Access policy</CardTitle>
