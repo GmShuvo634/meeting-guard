@@ -16,15 +16,28 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   app:
     build: .
     restart: unless-stopped
     env_file: .env
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/meetingguard
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
       AUTO_MIGRATE: "true"
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     # Not published: only Caddy can reach the app, which is what makes TRUST_PROXY=true safe.
     expose:

@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LocalTime } from "@/components/local-time";
+import { MeetingRowActions } from "@/components/meeting-row-actions";
 import { getDb, schema } from "@/lib/db";
 import { requireHost } from "@/lib/host/session";
 
@@ -55,6 +56,7 @@ export default async function Dashboard() {
                   <TableHead>Invitees</TableHead>
                   <TableHead>Sent to Teams</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead className="w-12 text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -67,6 +69,9 @@ export default async function Dashboard() {
                     <TableCell>{inv.get(m.id) ?? 0}</TableCell>
                     <TableCell>{red.get(m.id) ?? 0}</TableCell>
                     <TableCell>{m.status === "active" ? <Badge variant="success">Active</Badge> : <Badge variant="outline">Cancelled</Badge>}</TableCell>
+                    <TableCell className="text-right">
+                      <MeetingRowActions meetingId={m.id} meetingTitle={m.title} status={m.status} />
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

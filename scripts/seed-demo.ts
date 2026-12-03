@@ -1,7 +1,7 @@
 export {};
 
-// Creates a demo meeting using the configured providers. With MEETING_PROVIDER=mock and MAILER=console
-// the invitation links are printed to this terminal.
+// Creates a demo meeting using the configured providers. With MEETING_PROVIDER=mock and MAILER=smtp
+// invitations are delivered through your configured local SMTP server (e.g. Mailpit).
 try {
   process.loadEnvFile(".env");
 } catch {

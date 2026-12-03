@@ -16,6 +16,7 @@ const gatewayHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  serverExternalPackages: ["bull", "nodemailer"],
   // Cache Components is off: every page here is dynamic (auth + database).
   turbopack: {
     rules: {

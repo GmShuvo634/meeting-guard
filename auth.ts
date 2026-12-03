@@ -116,7 +116,6 @@ function buildConfig(): NextAuthConfig {
 
 export const { handlers, auth, signIn, signOut } = NextAuth(() => buildConfig());
 
-/** Server-only: returns a valid Microsoft Graph access token for the signed-in host, refreshing if needed. */
 export async function getGraphAccessToken(): Promise<string | undefined> {
   const env = getEnv();
   const secure = env.APP_URL.startsWith("https://");

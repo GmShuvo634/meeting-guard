@@ -8,9 +8,18 @@ const schema = z.object({
   AUTH_SECRET: z.string().min(16, "AUTH_SECRET must be at least 16 characters"),
   OTP_SECRET: z.string().min(16, "OTP_SECRET must be at least 16 characters"),
   MEETING_PROVIDER: z.enum(["mock", "teams"]).default("mock"),
-  MAILER: z.enum(["console", "sendgrid"]).default("console"),
+  MAILER: z.enum(["smtp", "sendgrid"]).default("smtp"),
   SENDGRID_API_KEY: z.string().optional(),
   SENDGRID_FROM: z.string().optional(),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().optional(),
+  REDIS_HOST: z.string().optional(),
+  REDIS_PORT: z.coerce.number().int().positive().default(6379),
+  REDIS_PASSWORD: z.string().optional(),
+  REDIS_TLS: bool,
   AUTH_DEV_LOGIN: bool,
   AUTH_MICROSOFT_ENTRA_ID_ID: z.string().optional(),
   AUTH_MICROSOFT_ENTRA_ID_SECRET: z.string().optional(),
@@ -36,7 +45,6 @@ export function getEnv(): Env {
     cached = parsed.data;
     if (process.env.NODE_ENV === "production") {
       if (cached.AUTH_DEV_LOGIN) console.warn("[meeting-guard] WARNING: AUTH_DEV_LOGIN=true in production lets anyone sign in as a host.");
-      if (cached.MAILER === "console") console.warn("[meeting-guard] WARNING: MAILER=console writes personal join links to the server log.");
     }
   }
   return cached;

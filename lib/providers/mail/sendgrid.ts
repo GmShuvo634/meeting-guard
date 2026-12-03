@@ -31,8 +31,6 @@ export class SendGridMailer implements Mailer {
           text: message.text,
           html: message.html,
           customArgs: message.customArgs,
-          // Links are personal and single use: keep every form of click/open tracking off so
-          // SendGrid does not rewrite or pre-fetch them.
           trackingSettings: {
             clickTracking: { enable: false, enableText: false },
             openTracking: { enable: false },
