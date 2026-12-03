@@ -6,15 +6,18 @@ type Item = { seq: number; event: string; outcome: string; email: string | null;
 
 const label = (e: string) => e.replaceAll("_", " ");
 
-export function ActivityFeed({ meetingId, initial }: { meetingId: string; initial: Item[] }) {
-  const [items, setItems] = useState<Item[]>(initial);
+export function ActivityFeed({ meetingId, initial, limit }: { meetingId: string; initial: Item[]; limit?: number }) {
+  const [items, setItems] = useState<Item[]>(limit ? initial.slice(0, limit) : initial);
 
   useEffect(() => {
     let stop = false;
     const tick = async () => {
       try {
         const res = await fetch(`/api/meetings/${meetingId}/events`, { cache: "no-store" });
-        if (res.ok && !stop) setItems(((await res.json()) as { items: Item[] }).items);
+        if (res.ok && !stop) {
+          const next = ((await res.json()) as { items: Item[] }).items;
+          setItems(limit ? next.slice(0, limit) : next);
+        }
       } catch {
         /* keep the last good list */
       }
@@ -24,7 +27,7 @@ export function ActivityFeed({ meetingId, initial }: { meetingId: string; initia
       stop = true;
       clearInterval(id);
     };
-  }, [meetingId]);
+  }, [meetingId, limit]);
 
   if (items.length === 0) return <p className="text-sm text-muted-foreground">No activity yet.</p>;
   return (

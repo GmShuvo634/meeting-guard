@@ -187,7 +187,12 @@ export default async function MeetingPage({
               <CardTitle>Live activity</CardTitle>
             </CardHeader>
             <CardContent>
-              <ActivityFeed meetingId={id} initial={feed} />
+              <ActivityFeed meetingId={id} initial={feed.slice(0, 5)} limit={5} />
+              <div className="mt-3 flex justify-end">
+                <Link href={`/meetings/${id}/audit`} className="text-xs font-medium text-primary hover:underline">
+                  See more
+                </Link>
+              </div>
             </CardContent>
           </Card>
         </div>

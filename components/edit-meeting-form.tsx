@@ -1,31 +1,25 @@
 "use client";
-import { useEffect, useRef, useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { updateMeetingAction, type FormState } from "@/app/(host)/actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-/** Format an instant as the browser's local wall-clock value for <input type="datetime-local">. */
-function localValue(iso: string) {
-  const d = new Date(iso);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
 export function EditMeetingForm(p: { meetingId: string; title: string; startsAtIso: string; endsAtIso: string }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(updateMeetingAction, {});
-  const startRef = useRef<HTMLInputElement>(null);
-  const endRef = useRef<HTMLInputElement>(null);
+  const [startsAt, setStartsAt] = useState<Date>(() => new Date(p.startsAtIso));
+  const [endsAt, setEndsAt] = useState<Date>(() => new Date(p.endsAtIso));
 
-  // Filled on the client only: the server does not know the host's timezone, and a server-rendered
-  // local time would hydrate into a different wall-clock value.
-  useEffect(() => {
-    if (startRef.current) startRef.current.value = localValue(p.startsAtIso);
-    if (endRef.current) endRef.current.value = localValue(p.endsAtIso);
-  }, [p.startsAtIso, p.endsAtIso]);
+  function handleStartChange(nextStart: Date) {
+    setStartsAt(nextStart);
+    if (endsAt.getTime() <= nextStart.getTime()) {
+      setEndsAt(new Date(nextStart.getTime() + 3600_000));
+    }
+  }
 
   return (
     <Card>
@@ -36,18 +30,7 @@ export function EditMeetingForm(p: { meetingId: string; title: string; startsAtI
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form
-          className="flex flex-col gap-4"
-          action={(fd) => {
-            // The browser gives local wall-clock values; send exact UTC instants to the server.
-            for (const [local, iso] of [["startsLocal", "startsAtIso"], ["endsLocal", "endsAtIso"]] as const) {
-              const v = String(fd.get(local) ?? "");
-              const t = v ? new Date(v) : null;
-              fd.set(iso, t && !Number.isNaN(t.getTime()) ? t.toISOString() : "");
-            }
-            formAction(fd);
-          }}
-        >
+        <form className="flex flex-col gap-4" action={formAction}>
           {state.error && <Alert variant="destructive">{state.error}</Alert>}
           <input type="hidden" name="meetingId" value={p.meetingId} />
           <div className="flex flex-col gap-2">
@@ -57,15 +40,13 @@ export function EditMeetingForm(p: { meetingId: string; title: string; startsAtI
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Label htmlFor="edit-start">Starts</Label>
-              <Input id="edit-start" name="startsLocal" type="datetime-local" ref={startRef} required />
+              <DateTimePicker id="edit-start" name="startsAtIso" value={startsAt} onChange={handleStartChange} />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="edit-end">Ends</Label>
-              <Input id="edit-end" name="endsLocal" type="datetime-local" ref={endRef} required />
+              <DateTimePicker id="edit-end" name="endsAtIso" value={endsAt} onChange={setEndsAt} />
             </div>
           </div>
-          <input type="hidden" name="startsAtIso" />
-          <input type="hidden" name="endsAtIso" />
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" name="reinvite" defaultChecked className="mt-1" />
             <span>
