@@ -116,7 +116,8 @@ export class TeamsMeetingProvider implements MeetingProvider {
 
   async createMeeting(input: CreateMeetingInput): Promise<CreatedMeeting> {
     assertTimes(input.startsAt, input.endsAt);
-    const res = await graph("/me/onlineMeetings", input.accessToken, {
+    const path = input.externalId ? "/me/onlineMeetings/createOrGet" : "/me/onlineMeetings";
+    const res = await graph(path, input.accessToken, {
       method: "POST",
       body: JSON.stringify({
         subject: input.subject,

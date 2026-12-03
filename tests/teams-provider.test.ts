@@ -31,7 +31,7 @@ describe("TeamsMeetingProvider", () => {
 
     expect(result).toEqual({ providerMeetingId: "meeting-1", joinUrl: "https://teams.microsoft.com/l/meetup-join/x" });
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://graph.microsoft.com/v1.0/me/onlineMeetings");
+    expect(url).toBe("https://graph.microsoft.com/v1.0/me/onlineMeetings/createOrGet");
     expect(init.method).toBe("POST");
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer token-1");
     const body = JSON.parse(String(init.body));
