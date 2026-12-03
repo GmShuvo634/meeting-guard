@@ -1,10 +1,8 @@
 import { headers } from "next/headers";
-import { Clock, Mail, ShieldAlert, ShieldCheck } from "lucide-react";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Clock, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { GatewayJoinFlow } from "@/components/gateway-join-flow";
 import { LocalTime } from "@/components/local-time";
-import { OtpForm } from "@/components/otp-form";
 import { openLink } from "@/lib/gateway/service";
 import type { PublicBlockKind } from "@/lib/policy/evaluate";
 import { getRequestContext } from "@/lib/request-context";
@@ -96,40 +94,19 @@ export default async function GatePage({ params, searchParams }: { params: Promi
             Hosted by {result.hostName} · <LocalTime iso={result.startsAt.toISOString()} />
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {error && <Alert variant={sp.e === "send" || sp.e === "rate" ? "warning" : "destructive"}>{error}</Alert>}
-          {!codeStep ? (
-            <>
-              <p className="text-sm text-muted-foreground">
-                You were invited as <strong className="text-foreground">{result.maskedEmail}</strong>.{" "}
-                {result.otpRequired
-                  ? "We will email a 6-digit code to that address to confirm it is you."
-                  : "This meeting does not require an email code. The access policy is checked when you continue."}
-              </p>
-              {result.otpRequired ? (
-                <form method="post" action={`/api/j/${token}/start`}>
-                  <input type="hidden" name="t" value={result.traceId} />
-                  <Button type="submit" className="w-full"><Mail /> Email me a code</Button>
-                </form>
-              ) : (
-                <form method="post" action={`/api/j/${token}/verify`}>
-                  <input type="hidden" name="t" value={result.traceId} />
-                  <Button type="submit" className="w-full"><ShieldCheck /> Continue to the meeting</Button>
-                </form>
-              )}
-            </>
-          ) : (
-            <>
-              <p className="text-sm text-muted-foreground">
-                Enter the code we sent to <strong className="text-foreground">{result.maskedEmail}</strong>.
-              </p>
-              <OtpForm token={token} traceId={result.traceId} />
-              <form method="post" action={`/api/j/${token}/start`} className="text-center">
-                <input type="hidden" name="t" value={result.traceId} />
-                <Button type="submit" variant="link" size="sm">Send a new code</Button>
-              </form>
-            </>
-          )}
+        <CardContent>
+          <GatewayJoinFlow
+            token={token}
+            traceId={result.traceId}
+            maskedEmail={result.maskedEmail}
+            otpRequired={result.otpRequired}
+            initialStep={codeStep ? "code" : "start"}
+            initialError={
+              error
+                ? { message: error, variant: sp.e === "send" || sp.e === "rate" ? "warning" : "destructive" }
+                : undefined
+            }
+          />
         </CardContent>
       </Card>
     </Shell>
