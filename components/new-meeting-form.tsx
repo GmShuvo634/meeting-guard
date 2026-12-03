@@ -1,10 +1,11 @@
 "use client";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { createMeetingAction, type FormState } from "@/app/(host)/actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -12,22 +13,23 @@ import { Textarea } from "@/components/ui/textarea";
 
 type Preset = { id: string; label: string; description: string };
 
-function localValue(d: Date) {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+function defaultStart() {
+  const start = new Date(Date.now() + 3600_000);
+  start.setMinutes(0, 0, 0);
+  return start;
 }
 
 export function NewMeetingForm({ presets }: { presets: Preset[] }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(createMeetingAction, {});
-  const startRef = useRef<HTMLInputElement>(null);
-  const endRef = useRef<HTMLInputElement>(null);
+  const [startsAt, setStartsAt] = useState<Date>(() => defaultStart());
+  const [endsAt, setEndsAt] = useState<Date>(() => new Date(defaultStart().getTime() + 3600_000));
 
-  useEffect(() => {
-    const start = new Date(Date.now() + 3600_000);
-    start.setMinutes(0, 0, 0);
-    if (startRef.current && !startRef.current.value) startRef.current.value = localValue(start);
-    if (endRef.current && !endRef.current.value) endRef.current.value = localValue(new Date(start.getTime() + 3600_000));
-  }, []);
+  function handleStartChange(nextStart: Date) {
+    setStartsAt(nextStart);
+    if (!endsAt || endsAt.getTime() <= nextStart.getTime()) {
+      setEndsAt(new Date(nextStart.getTime() + 3600_000));
+    }
+  }
 
   return (
     <Card>
@@ -36,18 +38,7 @@ export function NewMeetingForm({ presets }: { presets: Preset[] }) {
         <CardDescription>Creates the Teams meeting, then emails each invitee their own single-use link.</CardDescription>
       </CardHeader>
       <CardContent>
-        <form
-          className="flex flex-col gap-5"
-          action={(fd) => {
-            // Convert the browser's local time to an exact UTC instant before it reaches the server.
-            for (const [local, iso] of [["startsLocal", "startsAtIso"], ["endsLocal", "endsAtIso"]] as const) {
-              const v = String(fd.get(local) ?? "");
-              const t = v ? new Date(v) : null;
-              fd.set(iso, t && !Number.isNaN(t.getTime()) ? t.toISOString() : "");
-            }
-            formAction(fd);
-          }}
-        >
+        <form className="flex flex-col gap-5" action={formAction}>
           {state.error && <Alert variant="destructive">{state.error}</Alert>}
           <div className="flex flex-col gap-2">
             <Label htmlFor="title">Title</Label>
@@ -55,12 +46,12 @@ export function NewMeetingForm({ presets }: { presets: Preset[] }) {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="startsLocal">Starts</Label>
-              <Input id="startsLocal" name="startsLocal" type="datetime-local" ref={startRef} required />
+              <Label htmlFor="startsAt">Starts</Label>
+              <DateTimePicker id="startsAt" name="startsAtIso" value={startsAt} onChange={handleStartChange} />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="endsLocal">Ends</Label>
-              <Input id="endsLocal" name="endsLocal" type="datetime-local" ref={endRef} required />
+              <Label htmlFor="endsAt">Ends</Label>
+              <DateTimePicker id="endsAt" name="endsAtIso" value={endsAt} onChange={setEndsAt} />
             </div>
           </div>
           <div className="flex flex-col gap-2">
@@ -76,8 +67,6 @@ export function NewMeetingForm({ presets }: { presets: Preset[] }) {
               ))}
             </Select>
           </div>
-          <input type="hidden" name="startsAtIso" />
-          <input type="hidden" name="endsAtIso" />
           <div className="flex justify-end">
             <Button type="submit" disabled={pending}>
               {pending && <Loader2 className="animate-spin" />} Create meeting and send invitations
