@@ -133,3 +133,22 @@ export const mailOutbox = pgTable("mail_outbox", {
   error: text("error"),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
+
+export const tenantPolicySets = pgTable(
+  "tenant_policy_sets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: text("tenant_id").notNull().default("default"),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    selectedPolicies: jsonb("selected_policies").notNull().default([]),
+    compiledRules: jsonb("compiled_rules").notNull(),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique().on(t.tenantId, t.name),
+    index("tenant_policy_sets_tenant_idx").on(t.tenantId),
+  ],
+);

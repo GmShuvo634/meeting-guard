@@ -63,7 +63,7 @@ export default async function MeetingPage({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{meeting.title}</h1>
-          <div className="text-sm text-muted-foreground">
+          <div className="text-sm text-muted-foreground mt-1">
             <LocalTime iso={meeting.startsAt.toISOString()} /> to <LocalTime iso={meeting.endsAt.toISOString()} /> · {meeting.provider === "teams" ? "Microsoft Teams" : "Mock Teams (development)"}
             {cancelled && <Badge variant="outline" className="ml-2">Cancelled</Badge>}
           </div>

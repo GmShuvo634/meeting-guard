@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
 type Preset = { id: string; label: string; description: string };
+type TenantPolicySetOption = { id: string; name: string; description: string; isDefault: boolean };
 
 function defaultStart() {
   const start = new Date(Date.now() + 3600_000);
@@ -19,7 +20,15 @@ function defaultStart() {
   return start;
 }
 
-export function NewMeetingForm({ presets }: { presets: Preset[] }) {
+export function NewMeetingForm({
+  presets,
+  policySets = [],
+}: {
+  presets: Preset[];
+  policySets?: TenantPolicySetOption[];
+}) {
+  const defaultSet = policySets.find((s) => s.isDefault);
+  const defaultPolicyValue = defaultSet ? `set:${defaultSet.id}` : "listed_guests";
   const [state, formAction, pending] = useActionState<FormState, FormData>(createMeetingAction, {});
   const [startsAt, setStartsAt] = useState<Date>(() => defaultStart());
   const [endsAt, setEndsAt] = useState<Date>(() => new Date(defaultStart().getTime() + 3600_000));
@@ -61,10 +70,21 @@ export function NewMeetingForm({ presets }: { presets: Preset[] }) {
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="preset">Access policy</Label>
-            <Select id="preset" name="preset" defaultValue="listed_guests">
-              {presets.map((p) => (
-                <option key={p.id} value={p.id}>{p.label}: {p.description}</option>
-              ))}
+            <Select id="preset" name="preset" defaultValue={defaultPolicyValue}>
+              {policySets.length > 0 && (
+                <optgroup label="Your Tenant Policy Sets">
+                  {policySets.map((s) => (
+                    <option key={s.id} value={`set:${s.id}`}>
+                      {s.name}{s.description ? `: ${s.description}` : ""}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <optgroup label="Platform Presets">
+                {presets.map((p) => (
+                  <option key={p.id} value={p.id}>{p.label}: {p.description}</option>
+                ))}
+              </optgroup>
             </Select>
           </div>
           <div className="flex justify-end">

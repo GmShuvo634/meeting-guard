@@ -16,13 +16,13 @@ export default async function LoginPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-4">
-      <div className="flex items-center gap-2 text-lg font-semibold">
-        <ShieldCheck className="size-6 text-primary" /> Meeting Guard
-      </div>
+
       <Card>
         <CardHeader>
-          <CardTitle>Sign in</CardTitle>
-          <CardDescription>Hosts sign in with a Microsoft work account that has a Teams licence.</CardDescription>
+          <div className="flex items-center justify-center gap-1 text-lg font-semibold">
+            <ShieldCheck className="size-6 text-primary" /> Meeting Guard
+          </div>
+          <CardTitle></CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {hasEntra && (
@@ -32,26 +32,10 @@ export default async function LoginPage() {
                 await signIn("microsoft-entra-id", { redirectTo: "/dashboard" });
               }}
             >
-              <Button type="submit" className="w-full">Continue with Microsoft</Button>
+              <Button type="submit" className="w-full">Sign in with Microsoft</Button>
+              <CardDescription className="mt-2">Hosts sign in with a Microsoft work account that has a Teams licence.</CardDescription>
+
             </form>
-          )}
-          {env.AUTH_DEV_LOGIN && (
-            <form
-              className="flex flex-col gap-3 border-t pt-4"
-              action={async (fd: FormData) => {
-                "use server";
-                await signIn("dev", { email: String(fd.get("email") ?? ""), redirectTo: "/dashboard" });
-              }}
-            >
-              <Label htmlFor="email">Dev login (mock mode only)</Label>
-              <Input id="email" name="email" type="email" placeholder="host@example.com" required />
-              <Button type="submit" variant="outline">Sign in for development</Button>
-            </form>
-          )}
-          {!hasEntra && !env.AUTH_DEV_LOGIN && (
-            <p className="text-sm text-muted-foreground">
-              No sign-in method is configured. Set the Microsoft Entra variables, or AUTH_DEV_LOGIN=true for local development.
-            </p>
           )}
         </CardContent>
       </Card>

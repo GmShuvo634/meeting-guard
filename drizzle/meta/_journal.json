@@ -8,6 +8,13 @@
       "when": 1795804026606,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796360922836,
+      "tag": "0001_purple_exodus",
+      "breakpoints": true
     }
   ]
 }

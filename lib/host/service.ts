@@ -8,6 +8,7 @@ import { getEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { parseRules } from "@/lib/policy/schema";
 import { presetIds, presetRules, type PresetId } from "@/lib/policy/presets";
+import { getTenantPolicySet } from "@/lib/policy/service";
 import { getMailer } from "@/lib/providers/mail";
 import { inviteEmail } from "@/lib/providers/mail/templates";
 import type { Mailer } from "@/lib/providers/mail/types";
@@ -28,7 +29,7 @@ export const createMeetingSchema = z
   .object({
     ...timingShape,
     emails: z.string().min(1, "Add at least one invitee email"),
-    preset: z.enum(presetIds).default("listed_guests"),
+    preset: z.string().default("listed_guests"),
   })
   .refine((v) => v.endsAt > v.startsAt, { message: "End time must be after start time", path: ["endsAt"] })
   .refine((v) => v.endsAt.getTime() - v.startsAt.getTime() <= MAX_DURATION_MS, {
@@ -199,7 +200,17 @@ export async function createProtectedMeeting(
   const timingError = meetingWindowError(input.startsAt, input.endsAt);
   if (timingError) throw new Error(timingError);
 
-  const rules = presetRules(input.preset as PresetId);
+  let rules;
+  if (input.preset.startsWith("set:")) {
+    const policySetId = input.preset.slice(4);
+    const policySet = await getTenantPolicySet(host.tenantId, policySetId);
+    if (!policySet) throw new Error("Selected policy set not found");
+    rules = parseRules(policySet.compiledRules);
+  } else if ((presetIds as readonly string[]).includes(input.preset)) {
+    rules = presetRules(input.preset as PresetId);
+  } else {
+    throw new Error("Invalid access policy selection");
+  }
   // The id is created first so the Graph meeting carries an externalId pointing back to this row.
   const meetingId = randomUUID();
   const created = await provider.createMeeting({
